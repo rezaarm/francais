@@ -148,7 +148,7 @@ function exercise(it,done,quiet){const{l,c}=it,d=h('div','stack');let over=false
  const fin=(ok,val)=>{if(over)return;if(quiet)return done(ok,false,val);over=true;{const w=h('div','why'+(ok?'':' n'),h('b','',ok?'درسته.':c.k!=='ask'?'جوابش اینه:':'جواب درست سبزه.'),c.k!=='ask'&&!ok?fr(c.k==='spell'?c.ans:c.ans.join(c.j),'prompt'):null,h('p','',rich(c.why)),c.sa?snd(l,c.sa,c.ans):null,ok||NR.has(it.id)?null:h('p','dim','برای مرور کنار گذاشتمش.'));d.append(w);setTimeout(()=>w.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}done(ok,false,val)};
  if(!quiet&&c.k!=='word')d.append(h('div','dim',c.book?'تمرین کتاب، '+fa(c.book):c.exq?'سؤال آزمون، '+c.tp:c.wd?'یادآوری لغت':'تمرین اضافه'));
  if(c.k==='word'){const ans=h('div','stack');const hr=c.wm==='hear',tx=fr(c.fr,'prompt'),sb=snd(l,c.a,c.fr);sb.style.margin='14px auto';if(hr){tx.style.display='none';setTimeout(()=>sb.isConnected&&!onEl&&sound(l,c.a,c.fr,sb),250)}d.append(h('p','dim',c.fr.length===1?'گوش بده؛ کدوم حرفه؟':hr?'گوش بده؛ معنیش یادته؟':'معنیش یادته؟'),h('div','row',tx),sb,ans);
-  const sh=B(c.fr.length===1?'حرف رو نشون بده':'معنی رو نشون بده','big sec',()=>{sh.remove();tx.style.display='';ans.append(h('p','prompt',rich(c.fa)),c.tip?h('p','dim',rich(c.tip)):'',h('div','row',B('یادم نبود','big sec',()=>{over=true;done(false,true)}),B('یادم بود','big',()=>{over=true;done(true,true)})))});ans.append(sh);return d}
+  const sh=B(c.fr.length===1?'حرف رو نشون بده':'معنی رو نشون بده','big sec',()=>{sh.remove();tx.style.display='';ans.append(h('p','prompt',rich(c.fa)),c.tip?h('p','dim',rich(c.tip)):'',(()=>{const w=h('div','row'),t=ok=>()=>{if(over)return;over=true;w.replaceChildren(h('p','dim',ok?'گفتی یادت بود.':'گفتی یادت نبود؛ فردا برمی‌گرده.'));done(ok,true)};w.append(B('یادم نبود','big sec',t(false)),B('یادم بود','big',t(true)));return w})())});ans.append(sh);return d}
  d.append(h('h2','',rich(c.q)));if(c.img){const i=h('img','pic');i.src=url(l,c.img);i.alt='عکس تمرین';d.append(i)}
  if(c.fr)d.append(fr(c.fr,'prompt'));
  if(c.a&&(c.k!=='build'||c.book)){const b=B('','play',()=>sound(l,c.a,c.at||'',b),'پخش صدا');b.innerHTML=svg('play')+'<span>گوش بده</span>';d.append(b);if(!quiet)setTimeout(()=>b.isConnected&&!onEl&&sound(l,c.a,c.at||'',b),250)}
@@ -179,7 +179,7 @@ let rec;function sayCard(l,c){const d=h('div','stack',h('h2','','بشنو و ت�
 function hd(title,back,...ex){return h('div','top',back!=null?icon('back','ic',()=>back===''?go(''):go(back),'برگشت'):null,h('div','sp',title||''),ex)}
 const go=x=>{if(location.hash==='#'+x)route();else location.hash=x};
 const repl=x=>history.replaceState(null,'','#'+x);
-const VER=20;
+const VER=21;
 function home(){intake();const q=queue().length,ls=lessons();V.append(h('div','top',h('div','sp',h('h1','','دفتر زبان'),h('span','dim','نسخه‌ی '+fa(VER))),icon('gear','ic',()=>go('set'),'تنظیمات')));
  if(!ls.length){V.append(h('div','stack',h('p','',rich('هنوز درسی توی دفتر نیست. فایل درس (مثل {dars‑0.json}) رو از حافظه‌ی گوشی انتخاب کن تا همین‌جا بمونه.')),B('افزودن درس','big',pickFile)));return}
  for(const l of ls){const d=l.sections.filter(s=>P.done[l.id+'/'+s.id]).length;V.append(B([h('span','f',l.name),fr(l.title),h('span','f',d?fa(d)+' از '+fa(l.sections.length)+' بخش تموم شده':l.fa)],'plq',()=>go('l/'+l.id)))}
@@ -202,11 +202,18 @@ function tracks(lid){const l=L[lid];if(!l)return go('');loop=false;V.append(hd('
  const lp=icon('loop','ic',()=>{loop=!loop;lp.classList.toggle('on',loop);lp.style.color=loop?'var(--sun)':'';toast(loop?'جمله‌ها تکرار می‌شن تا خودت نگه داری':'تکرار خاموش شد')},'تکرار جمله');V.firstChild.append(lp);
  V.append(h('div','stack',h('p','dim','«از اول تا آخر» همه‌ی ترک‌ها رو پشت هم پخش می‌کنه. با دکمه‌ی بالا، هر جمله‌ای که بزنی تکرار می‌شه.'),rate(),B('از اول تا آخر','big',()=>from(0))));
  l.tracks.forEach((t,i)=>{const b=big[i]=icon('play','snd',()=>{if(onEl===b)stop();else from(i)},'پخش ترک '+t.n);const box=h('div','',h('div','ln',b,h('div','x',h('b','','ترک '+fa(t.n)),h('span','fa',hasFa(t.title)?rich(t.title.replace(/^([^\u0600-\u06ff]+)/,m=>'{'+m.trim()+'} ')):fr(t.title)))),h('details','',h('summary','dim','متن'),t.lines.map(x=>h('div','ln',snd(lid,x.a,x.fr),h('div','x',x.s?h('span','who',x.s):null,fr(x.fr))))));box.className='mt';V.append(box)})}
-function runList(list,opt){let i=0,res=[];const draw=()=>{stop();V.textContent='';scrollTo(0,0);if(i>=list.length)return opt.end(res);const it=opt.practice||opt.quiet?list[i]:dress(list[i]),bar=h('div','bar',h('i')),f=h('div','ft');bar.firstChild.style.width=(i+1)/list.length*100+'%';let last=null,val='';const t0=Date.now();const lab=()=>i+1<list.length?'ادامه':'تموم';
-  const nx=()=>{if(opt.quiet)res.push({it,ok:!!last,val,ms:Date.now()-t0});i++;draw()};
-  const ex=exercise(it,(ok,auto,v)=>{last=ok;val=v||'';if(!opt.quiet){res.push({it,ok});if(ok&&it.c.exq)delete P.wr[it.id];const ms=Date.now()-t0,m=speed(it,ms)*pace();const cx=when(it.id);log(it,ok,ms,opt.practice?'p':it.c.ck?'c':cx,v);if(opt.practice||(ok&&cx==='e'))save();else grade(it.id,ok,true,m)}if(auto)return nx();f.replaceChildren(opt.quiet&&ok===null?skip():B(lab(),'big',nx))},opt.quiet);
-  function skip(){return B(opt.quiet?'رد شو':'بلد نیستم، نشونم بده','big sec',()=>opt.quiet?nx():ex.reveal())}if(it.c.k!=='word')f.append(skip());
-  V.append(h('div','pl',h('div','top',icon('back','ic',()=>go(opt.back||''),'خروج'),bar,h('span','dim',fa(i+1)+'/'+fa(list.length))),h('div','body',ex),f))};draw()}
+/* every screen is kept, so «قبلی» shows a question again as he left it: read-only in the review, still changeable in an exam */
+function runList(list,opt){let i=0;const res=[],scr=[];
+ const show=()=>{stop();V.textContent='';scrollTo(0,0);if(i>=list.length)return opt.end(res.filter(Boolean));const s=scr[i]||(scr[i]=make(i));s.t0=Date.now();V.append(s.node)};
+ const make=n=>{const it=opt.practice||opt.quiet?list[n]:dress(list[n]),bar=h('div','bar',h('i')),f=h('div','ft'),me={t0:Date.now(),ms:0};bar.firstChild.style.width=(n+1)/list.length*100+'%';let last=null,val='';
+  const took=()=>me.ms+Date.now()-me.t0,leave=d=>{me.ms=took();i=n+d;show()};
+  const nx=()=>{if(opt.quiet)res[n]={it,ok:!!last,val,ms:took()};leave(1)};
+  const pv=()=>{const b=B('قبلی','big sec',()=>leave(-1));b.style.flex='none';b.style.width='90px';b.style.visibility=n?'':'hidden';return b};
+  const foot=b=>f.replaceChildren(h('div','row',pv(),b||h('span','x')));
+  const skip=()=>B(opt.quiet?'رد شو':'بلد نیستم، نشونم بده','big sec',()=>opt.quiet?nx():ex.reveal()),next=()=>B(n+1<list.length?'ادامه':'تموم','big',nx);
+  const ex=exercise(it,(ok,auto,v)=>{last=ok;val=v||'';if(!opt.quiet){res[n]={it,ok};if(ok&&it.c.exq)delete P.wr[it.id];const ms=took(),m=speed(it,ms)*pace();const cx=when(it.id);log(it,ok,ms,opt.practice?'p':it.c.ck?'c':cx,v);if(opt.practice||(ok&&cx==='e'))save();else grade(it.id,ok,true,m)}foot(opt.quiet&&ok===null?skip():next());if(auto)nx()},opt.quiet);
+  foot(it.c.k!=='word'?skip():null);
+  me.node=h('div','pl',h('div','top',icon('back','ic',()=>go(opt.back||''),'خروج'),bar,h('span','dim',fa(n+1)+'/'+fa(list.length))),h('div','body',ex),f);return me};show()}
 function review(){intake();const q=queue();const run=(x,early)=>runList(shuffle(x),{end:r=>{const left=queue().length;
  const fb=h('div','seg',[[-1,'سخت بود'],[0,'خوب بود'],[1,'آسون بود']].map(([v,n])=>{const b=B(n,'',()=>{const t=P.fb[P.fb.length-1];if(t&&t[0]===fb.t)t[1]=v;else P.fb.push([fb.t=Date.now(),v]);save();[...fb.children].forEach(y=>y.classList.toggle('on',y===b))});return b}));
  V.append(hd('',''),h('div','stack',h('h1','',left?'این نوبت تموم شد.':'مرور امروز تموم شد.'),h('p','',fa(r.filter(x=>x.ok).length)+' تا یادت بود'+(early?'. چون هنوز وقتشون نرسیده بود، زمان مرور بعدیشون عوض نشد.':' و فاصله‌ی مرورشون بیشتر شد. بقیه فردا برمی‌گردن.')),h('b','','این مرور چطور بود؟'),fb,left?h('p','dim',fa(left)+' مورد دیگه مونده؛ الان یا یه وقت دیگه‌ی امروز.'):null,left?B('نوبت بعدی','big',()=>{V.textContent='';go('rev')}):null,B('برگشت به خانه','big'+(left?' sec':''),()=>go(''))))}});
