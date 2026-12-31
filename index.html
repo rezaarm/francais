@@ -179,7 +179,8 @@ let rec;function sayCard(l,c){const d=h('div','stack',h('h2','','بشنو و ت�
 function hd(title,back,...ex){return h('div','top',back!=null?icon('back','ic',()=>back===''?go(''):go(back),'برگشت'):null,h('div','sp',title||''),ex)}
 const go=x=>{if(location.hash==='#'+x)route();else location.hash=x};
 const repl=x=>history.replaceState(null,'','#'+x);
-function home(){intake();const q=queue().length,ls=lessons();V.append(h('div','top',h('h1','sp','دفتر زبان'),icon('gear','ic',()=>go('set'),'تنظیمات')));
+const VER=20;
+function home(){intake();const q=queue().length,ls=lessons();V.append(h('div','top',h('div','sp',h('h1','','دفتر زبان'),h('span','dim','نسخه‌ی '+fa(VER))),icon('gear','ic',()=>go('set'),'تنظیمات')));
  if(!ls.length){V.append(h('div','stack',h('p','',rich('هنوز درسی توی دفتر نیست. فایل درس (مثل {dars‑0.json}) رو از حافظه‌ی گوشی انتخاب کن تا همین‌جا بمونه.')),B('افزودن درس','big',pickFile)));return}
  for(const l of ls){const d=l.sections.filter(s=>P.done[l.id+'/'+s.id]).length;V.append(B([h('span','f',l.name),fr(l.title),h('span','f',d?fa(d)+' از '+fa(l.sections.length)+' بخش تموم شده':l.fa)],'plq',()=>go('l/'+l.id)))}
  const n=Object.keys(P.srs).length;V.append(h('div','stack mt',B(q?'مرور '+fa(q)+' مورد':'مرور','big'+(q?'':' sec'),()=>go('rev')),h('p','dim',q?'این‌ها وقتشونه که برگردن.':n?fa(n)+' مورد کنار گذاشته شده؛ امروز نوبت هیچ‌کدوم نیست.':'هرچی بلد نبودی یا ستاره زدی، اینجا جمع می‌شه.'),h('div','row',B('آزمون','big sec',()=>go('exam')),B('افزودن درس','big sec',pickFile)),B('تقویم تمرین','big sec',()=>go('cal'))))}
