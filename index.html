@@ -214,9 +214,9 @@ F.onchange=async()=>{let dest='';for(const f of F.files){let j;try{j=JSON.parse(
 const mq=matchMedia('(prefers-color-scheme:dark)');function look(){const t=P.set.theme;document.documentElement.dataset.t=t==='auto'?(mq.matches?'dark':'light'):t;document.documentElement.style.setProperty('--fs',P.set.fs+'px')}mq.onchange=look;
 function route(){stop();loop=false;if(rec)rec.stop();V.textContent='';scrollTo(0,0);const[a,b,c]=decodeURIComponent(location.hash.slice(1)).split('/');({l:()=>lesson(b),s:()=>player(b,c),p:()=>pageV(b,c),t:()=>tracks(b),rev:review,exam,x:()=>examRun(b,c),set:settings}[a]||home)()}
 addEventListener('hashchange',route);
-/* study time per day, in seconds: counts only while he touches the app or audio plays */
+/* study time per day and hour ('2026-12-31 21'), in seconds: counts only while he touches the app or audio plays */
 let act=0,un=0;for(const e of['pointerdown','keydown'])addEventListener(e,()=>act=Date.now(),{passive:true,capture:true});
-setInterval(()=>{if(document.hidden||(Date.now()-act>6e4&&au.paused))return;const d=new Date().toLocaleDateString('en-CA');P.time[d]=(P.time[d]||0)+10;if(++un>5){un=0;save()}},1e4);
+setInterval(()=>{if(document.hidden||(Date.now()-act>6e4&&au.paused))return;const n=new Date(),d=n.toLocaleDateString('en-CA')+' '+String(n.getHours()).padStart(2,'0');P.time[d]=(P.time[d]||0)+10;if(++un>5){un=0;save()}},1e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&un){un=0;save()}});
 (async()=>{try{await open();const p=await rq(st('kv').get('p'));X=await rq(st('kv').get('x'))||{};if(p)P={...P,...p,set:{...P.set,...p.set}};for(const l of await rq(st('lessons').getAll()))L[l.id]=l;look();route()}catch(e){look();V.append(h('p','','این مرورگر اجازه‌ی ذخیره نمی‌ده. از حالت ناشناس بیا بیرون و دوباره بازش کن.'))}
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});if(window.speechSynthesis)speechSynthesis.getVoices()})();
