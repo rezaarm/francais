@@ -69,7 +69,7 @@ function B(label,c,fn,aria){const b=h('button',c);b.type='button';if(typeof labe
 function icon(n,c,fn,a){const b=B('',c,fn,a);b.innerHTML=svg(n);return b}
 let tt;function toast(s){const e=document.getElementById('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)}
 /* storage */
-let db;const L={};let X={};let P={srs:{},pos:{},done:{},star:{},exams:[],wr:{},exr:{},log:[],time:{},set:{theme:'auto',fs:18,rate:1}};
+let db;const L={};let X={};let P={srs:{},pos:{},done:{},star:{},exams:[],wr:{},exr:{},log:[],time:{},nw:null,nd:{},kn:{},fb:[],set:{theme:'auto',fs:18,rate:1}};
 const rq=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 async function open(){const r=indexedDB.open('daftar-zaban',1);r.onupgradeneeded=()=>{r.result.createObjectStore('lessons',{keyPath:'id'});r.result.createObjectStore('kv')};db=await rq(r)}
 const st=(n,m)=>db.transaction(n,m).objectStore(n);
@@ -92,14 +92,29 @@ const all=()=>lessons().flatMap(l=>[...items(l.id),...exs(l.id).flatMap(e=>exIt(
 const eod=()=>{const d=new Date;d.setHours(24,0,0,0);return+d};
 function add(id){P.srs[id]={b:0,due:eod()};save()}
 /* learning log (stays on the phone, goes into the backup): [id,kind,1 right|0 wrong|-1 asked to see,ms,time,l lesson|r review|x exam|p redo,wrong answer] */
-const kind=c=>c.k+(c.a&&c.k!=='word'?'+a':'');
+const kind=c=>c.wm?(c.ck?'check:':'word:')+c.wm:c.k+(c.a&&c.k!=='word'?'+a':'');
 function log(it,ok,ms,ctx,val){P.log.push([it.id,kind(it.c),ok?1:val?0:-1,Math.min(Math.round(ms),12e4),Date.now(),ctx,...(ok||!val?[]:[val.slice(0,80)])]);if(P.log.length>2e4)P.log.splice(0,P.log.length-2e4)}
 const med=a=>{a=[...a].sort((x,y)=>x-y);return a[a.length>>1]};
 /* how far his own results stretch or shrink the review gaps; aims at about 85% remembered */
-function pace(){const a=P.log.filter(x=>x[5]==='r').slice(-40);if(a.length<20)return 1;const g=a.filter(x=>x[2]===1).length/a.length;return g>=.93?1.3:g>=.88?1.15:g>=.8?1:g>=.7?.8:.6}
+function pace(){const a=P.log.filter(x=>x[5]==='r'||x[5]==='c').slice(-40);const fb=P.fb.slice(-3).reduce((t,x)=>t+x[1],0)/3,u=1+.12*fb;if(a.length<20)return u;const g=a.filter(x=>x[2]===1).length/a.length;return u*(g>=.93?1.3:g>=.88?1.15:g>=.8?1:g>=.7?.8:.6)}
 function speed(it,ms){const a=P.log.filter(x=>x[1]===kind(it.c)&&x[2]===1).slice(-60).map(x=>x[3]);if(a.length<15)return 1;const r=ms/med(a);return r<.6?1.15:r>2?.75:1}
 const gap=(b,f,m)=>Math.max(1,Math.round(STEP[b]*(f>2?.6:f>1?.8:1)*m));
-function grade(id,ok,rev,m=1){const x=P.srs[id];if(!ok){P.srs[id]={b:0,due:eod(),f:(x&&x.f||0)+1}}else if(x&&rev){x.b++;if(x.b>=STEP.length){delete P.srs[id];delete P.star[id]}else x.due=eod()+(gap(x.b,x.f||0,m)-1)*DAY}save()}
+function grade(id,ok,rev,m=1){const x=P.srs[id];if(!ok){P.srs[id]={b:0,due:eod(),f:(x&&x.f||0)+1,...(x&&x.m?{m:x.m}:{})}}else if(x&&rev){x.b++;if(x.b>=STEP.length){delete P.srs[id];delete P.star[id];P.kn[id]=1}else x.due=eod()+(gap(x.b,x.f||0,m)-1)*DAY}save()}
+/* words of finished cards join the review the next day, NEW a day, fewer when much is waiting */
+const NEW=20,LOT=25,writable=f=>f.length<=24&&!/[\/…(=]|\.\./.test(f);
+const wordsOf=(l,c)=>c.k==='note'?c.b.flatMap(b=>b.words||[]).map(w=>key(l,w.id)):[];
+function learn(ids,t){for(const id of ids)if(!P.srs[id]&&!P.kn[id]&&!P.nw.some(x=>x[0]===id))P.nw.push([id,t])}
+function intake(){if(!P.nw){P.nw=[];for(const l of lessons())for(const s of l.sections){const k=l.id+'/'+s.id;s.cards.slice(0,P.done[k]?s.cards.length:P.pos[k]||0).forEach(c=>learn(wordsOf(l.id,c),0))}}
+ const d=new Date().setHours(0,0,0,0);if(P.nd.d!==d)P.nd={d,n:0};let w=queue().length,ch=false;const have=new Set(all().map(i=>i.id));
+ while(P.nd.n<NEW&&w<60){const j=P.nw.findIndex(x=>x[1]<d&&have.has(x[0]));if(j<0)break;const id=P.nw.splice(j,1)[0][0];if(P.srs[id]||P.kn[id])continue;P.srs[id]={b:0,due:Date.now()-1,f:0};P.nd.n++;w++;ch=true}if(ch)save()}
+/* which way of reviewing works: every word gets one of three ways; after a week the same written check for all; better ways are then picked more often (Thompson sampling) */
+const WAYS=['see','hear','write'];
+function rnd(a){let t=0;for(let i=0;i<a;i++)t-=Math.log(1-Math.random());return t}
+function pickWay(c){const ck=P.log.filter(x=>x[5]==='c').slice(-300);let best,bv=-1;for(const m of WAYS){if(m==='hear'&&!c.a)continue;const a=ck.filter(x=>x[1]==='check:'+m),g=a.filter(x=>x[2]===1).length,x=rnd(1+g),v=x/(x+rnd(1+a.length-g));if(v>bv){bv=v;best=m}}return best}
+function dress(it){const c=it.c,x=P.srs[it.id];if(c.k==='ask'&&c.opts.length>2){const o=shuffle(c.opts);return{...it,c:{...c,opts:o,ans:o.indexOf(c.opts[c.ans])}}}
+ if(c.k!=='word'||!x)return it;const w=writable(c.fr);if(!x.m)x.m=w?pickWay(c):c.a&&Math.random()<.5?'hear':'see';const ck=w&&x.b===2;
+ if(ck||x.m==='write'){const alt=all().filter(i=>i.c.k==='word'&&i.c.fa===c.fa).map(i=>i.c.fr);return{...it,c:{k:'spell',wd:1,wm:x.m,ck,q:'به فرانسه بنویس: '+c.fa,ans:c.fr,alt,why:c.tip||c.fa,sa:c.a}}}
+ return{...it,c:{...c,wm:x.m}}}
 const queue=early=>all().filter(i=>P.srs[i.id]&&(early||P.srs[i.id].due<=Date.now()));
 function starB(id){const b=icon('star','ic star'+(P.star[id]?' on':''),()=>{if(P.star[id]){delete P.star[id];delete P.srs[id]}else{P.star[id]=1;if(!P.srs[id])add(id);toast('رفت توی مرور')}save();b.classList.toggle('on',!!P.star[id])},'نگه داشتن برای مرور');return b}
 /* cards */
@@ -112,10 +127,10 @@ const hasFa=s=>/[\u0600-\u06ff]/.test(s);
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 /* done(ok|null) ; quiet = exam */
 function exercise(it,done,quiet){const{l,c}=it,d=h('div','stack');let over=false;
- const fin=(ok,val)=>{if(over)return;if(quiet)return done(ok,false,val);over=true;{const w=h('div','why'+(ok?'':' n'),h('b','',ok?'درسته.':c.k!=='ask'?'جوابش اینه:':'جواب درست سبزه.'),c.k!=='ask'&&!ok?fr(c.k==='spell'?c.ans:c.ans.join(c.j),'prompt'):null,h('p','',rich(c.why)),ok?null:h('p','dim','برای مرور کنار گذاشتمش.'));d.append(w);setTimeout(()=>w.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}done(ok,false,val)};
- if(!quiet&&c.k!=='word')d.append(h('div','dim',c.book?'تمرین کتاب، '+fa(c.book):c.exq?'سؤال آزمون، '+c.tp:'تمرین اضافه'));
- if(c.k==='word'){const ans=h('div','stack');d.append(h('p','dim','معنیش یادته؟'),h('div','row',fr(c.fr,'prompt')),(()=>{const b=snd(l,c.a,c.fr);b.style.margin='14px auto';return b})(),ans);
-  const sh=B('معنی رو نشون بده','big sec',()=>{sh.remove();ans.append(h('p','prompt',rich(c.fa)),c.tip?h('p','dim',rich(c.tip)):'',h('div','row',B('یادم نبود','big sec',()=>{over=true;done(false,true)}),B('یادم بود','big',()=>{over=true;done(true,true)})))});ans.append(sh);return d}
+ const fin=(ok,val)=>{if(over)return;if(quiet)return done(ok,false,val);over=true;{const w=h('div','why'+(ok?'':' n'),h('b','',ok?'درسته.':c.k!=='ask'?'جوابش اینه:':'جواب درست سبزه.'),c.k!=='ask'&&!ok?fr(c.k==='spell'?c.ans:c.ans.join(c.j),'prompt'):null,h('p','',rich(c.why)),c.sa?snd(l,c.sa,c.ans):null,ok?null:h('p','dim','برای مرور کنار گذاشتمش.'));d.append(w);setTimeout(()=>w.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}done(ok,false,val)};
+ if(!quiet&&c.k!=='word')d.append(h('div','dim',c.book?'تمرین کتاب، '+fa(c.book):c.exq?'سؤال آزمون، '+c.tp:c.wd?'یادآوری لغت':'تمرین اضافه'));
+ if(c.k==='word'){const ans=h('div','stack');const hr=c.wm==='hear',tx=fr(c.fr,'prompt'),sb=snd(l,c.a,c.fr);sb.style.margin='14px auto';if(hr){tx.style.display='none';setTimeout(()=>sb.isConnected&&!onEl&&sound(l,c.a,c.fr,sb),250)}d.append(h('p','dim',hr?'گوش بده؛ معنیش یادته؟':'معنیش یادته؟'),h('div','row',tx),sb,ans);
+  const sh=B('معنی رو نشون بده','big sec',()=>{sh.remove();tx.style.display='';ans.append(h('p','prompt',rich(c.fa)),c.tip?h('p','dim',rich(c.tip)):'',h('div','row',B('یادم نبود','big sec',()=>{over=true;done(false,true)}),B('یادم بود','big',()=>{over=true;done(true,true)})))});ans.append(sh);return d}
  d.append(h('h2','',rich(c.q)));if(c.img){const i=h('img','pic');i.src=url(l,c.img);i.alt='عکس تمرین';d.append(i)}
  if(c.fr)d.append(fr(c.fr,'prompt'));
  if(c.a&&(c.k!=='build'||c.book)){const b=B('','play',()=>sound(l,c.a,c.at||'',b),'پخش صدا');b.innerHTML=svg('play')+'<span>گوش بده</span>';d.append(b);if(!quiet)setTimeout(()=>b.isConnected&&!onEl&&sound(l,c.a,c.at||'',b),250)}
@@ -131,7 +146,7 @@ function exercise(it,done,quiet){const{l,c}=it,d=h('div','stack');let over=false
  if(c.k==='spell'){const i=h('input','inp');i.type='text';i.lang='fr';i.dir='ltr';for(const[k,v]of[['autocomplete','off'],['autocorrect','off'],['autocapitalize','none'],['spellcheck','false'],['enterkeyhint','done'],['aria-label','جواب تو']])i.setAttribute(k,v);
   const ac=h('div','acc',[...'éèêàâçîôûùœ'].map(x=>{const b=B(x,'tl',()=>{const p=i.selectionStart??i.value.length,e=i.selectionEnd??p;i.value=i.value.slice(0,p)+x+i.value.slice(e);i.focus();i.setSelectionRange(p+1,p+1);chg()});b.onpointerdown=e=>e.preventDefault();b.lang='fr';return b}),(()=>{const b=B("'",'tl',()=>{const p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+"'"+i.value.slice(p);i.focus();i.setSelectionRange(p+1,p+1);chg()},'آپاستروف');b.onpointerdown=e=>e.preventDefault();return b})());
   const ok=()=>[c.ans,...(c.alt||[])].some(x=>norm(x)===norm(i.value)),chg=()=>{if(quiet)done(i.value.trim()?ok():null,false,i.value.trim())};i.oninput=chg;
-  const chk=()=>{if(over||!i.value.trim())return;const g=ok();lock(g);if(!g&&bare(i.value)===bare(c.ans))d.append(h('p','','حرف‌ها درستن، فقط اکسانش فرق داره.'));fin(g,i.value.trim())},cb=B('ببین درسته؟','big sec',chk),lock=g=>{i.readOnly=true;i.blur();i.classList.add(g?'ok':'no');cb.remove();ac.remove()};
+  const chk=()=>{if(over||!i.value.trim())return;const nr=bare(i.value)===bare(c.ans),ex=ok(),g=ex||(c.wd&&nr);lock(g);if(nr&&!ex)d.append(h('p','','حرف‌ها درستن، فقط اکسانش فرق داره.'),c.wd?fr(c.ans,'prompt'):'');fin(g,i.value.trim())},cb=B('ببین درسته؟','big sec',chk),lock=g=>{i.readOnly=true;i.blur();i.classList.add(g?'ok':'no');cb.remove();ac.remove()};
   i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();quiet?i.blur():chk()}};
   d.append(i,ac,quiet?'':cb);d.reveal=()=>{lock(false);fin(false)}}
  return d}
@@ -145,7 +160,7 @@ let rec;function sayCard(l,c){const d=h('div','stack',h('h2','','بشنو و ت�
 function hd(title,back,...ex){return h('div','top',back!=null?icon('back','ic',()=>back===''?go(''):go(back),'برگشت'):null,h('div','sp',title||''),ex)}
 const go=x=>{if(location.hash==='#'+x)route();else location.hash=x};
 const repl=x=>history.replaceState(null,'','#'+x);
-function home(){const q=queue().length,ls=lessons();V.append(h('div','top',h('h1','sp','دفتر زبان'),icon('gear','ic',()=>go('set'),'تنظیمات')));
+function home(){intake();const q=queue().length,ls=lessons();V.append(h('div','top',h('h1','sp','دفتر زبان'),icon('gear','ic',()=>go('set'),'تنظیمات')));
  if(!ls.length){V.append(h('div','stack',h('p','',rich('هنوز درسی توی دفتر نیست. فایل درس (مثل {dars‑0.json}) رو از حافظه‌ی گوشی انتخاب کن تا همین‌جا بمونه.')),B('افزودن درس','big',pickFile)));return}
  for(const l of ls){const d=l.sections.filter(s=>P.done[l.id+'/'+s.id]).length;V.append(B([h('span','f',l.name),fr(l.title),h('span','f',d?fa(d)+' از '+fa(l.sections.length)+' بخش تموم شده':l.fa)],'plq',()=>go('l/'+l.id)))}
  const n=Object.keys(P.srs).length;V.append(h('div','stack mt',B(q?'مرور '+fa(q)+' مورد':'مرور','big'+(q?'':' sec'),()=>go('rev')),h('p','dim',q?'این‌ها وقتشونه که برگردن.':n?fa(n)+' مورد کنار گذاشته شده؛ امروز نوبت هیچ‌کدوم نیست.':'هرچی بلد نبودی یا ستاره زدی، اینجا جمع می‌شه.'),h('div','row',B('آزمون','big sec',()=>go('exam')),B('افزودن درس','big sec',pickFile))))}
@@ -154,7 +169,7 @@ function lesson(id){const l=L[id];if(!l)return go('');V.append(hd('','' ),h('div
  w.querySelectorAll('.lt').forEach(e=>{e.style.fontSize='1rem';e.style.display='inline'})}
 function player(lid,sid){const l=L[lid],s=l&&l.sections.find(x=>x.id===sid);if(!s)return go('');const k=lid+'/'+sid;let i=P.pos[k]||0;if(i>=s.cards.length)i=0;
  const draw=()=>{stop();if(rec)rec.stop();V.textContent='';scrollTo(0,0);const c=s.cards[i],bar=h('div','bar',h('i'));bar.firstChild.style.width=(i+1)/s.cards.length*100+'%';
-  const nx=()=>{if(i+1<s.cards.length){i++;P.pos[k]=i;save();draw()}else{P.done[k]=1;P.pos[k]=0;save();end()}};
+  const nx=()=>{if(P.nw)learn(wordsOf(lid,c),Date.now());if(i+1<s.cards.length){i++;P.pos[k]=i;save();draw()}else{P.done[k]=1;P.pos[k]=0;save();end()}};
   const pv=B('قبلی','big sec',()=>{if(i){i--;P.pos[k]=i;save();draw()}});pv.style.flex='none';pv.style.width='90px';pv.style.visibility=i?'':'hidden';
   const f=h('div','ft'),ex=c.k==='ask'||c.k==='build',id=key(lid,c.id);let body,skip;const t0=Date.now();
   const cont=()=>f.replaceChildren(h('div','row',pv,B('ادامه','big',nx)));
@@ -167,13 +182,16 @@ function tracks(lid){const l=L[lid];if(!l)return go('');loop=false;V.append(hd('
  const lp=icon('loop','ic',()=>{loop=!loop;lp.classList.toggle('on',loop);lp.style.color=loop?'var(--sun)':'';toast(loop?'جمله‌ها تکرار می‌شن تا خودت نگه داری':'تکرار خاموش شد')},'تکرار جمله');V.firstChild.append(lp);
  V.append(h('div','stack',h('p','dim','«از اول تا آخر» همه‌ی ترک‌ها رو پشت هم پخش می‌کنه. با دکمه‌ی بالا، هر جمله‌ای که بزنی تکرار می‌شه.'),rate(),B('از اول تا آخر','big',()=>from(0))));
  l.tracks.forEach((t,i)=>{const b=big[i]=icon('play','snd',()=>{if(onEl===b)stop();else from(i)},'پخش ترک '+t.n);const box=h('div','',h('div','ln',b,h('div','x',h('b','','ترک '+fa(t.n)),h('span','fa',hasFa(t.title)?rich(t.title.replace(/^([^\u0600-\u06ff]+)/,m=>'{'+m.trim()+'} ')):fr(t.title)))),h('details','',h('summary','dim','متن'),t.lines.map(x=>h('div','ln',snd(lid,x.a,x.fr),h('div','x',x.s?h('span','who',x.s):null,fr(x.fr))))));box.className='mt';V.append(box)})}
-function runList(list,opt){let i=0,res=[];const draw=()=>{stop();V.textContent='';scrollTo(0,0);if(i>=list.length)return opt.end(res);const it=list[i],bar=h('div','bar',h('i')),f=h('div','ft');bar.firstChild.style.width=(i+1)/list.length*100+'%';let last=null,val='';const t0=Date.now();const lab=()=>i+1<list.length?'ادامه':'تموم';
+function runList(list,opt){let i=0,res=[];const draw=()=>{stop();V.textContent='';scrollTo(0,0);if(i>=list.length)return opt.end(res);const it=opt.practice||opt.quiet?list[i]:dress(list[i]),bar=h('div','bar',h('i')),f=h('div','ft');bar.firstChild.style.width=(i+1)/list.length*100+'%';let last=null,val='';const t0=Date.now();const lab=()=>i+1<list.length?'ادامه':'تموم';
   const nx=()=>{if(opt.quiet)res.push({it,ok:!!last,val,ms:Date.now()-t0});i++;draw()};
-  const ex=exercise(it,(ok,auto,v)=>{last=ok;val=v||'';if(!opt.quiet){res.push({it,ok});if(ok&&it.c.exq)delete P.wr[it.id];const ms=Date.now()-t0,m=speed(it,ms)*pace();log(it,ok,ms,opt.practice?'p':'r',v);if(opt.practice)save();else grade(it.id,ok,true,m)}if(auto)return nx();f.replaceChildren(opt.quiet&&ok===null?skip():B(lab(),'big',nx))},opt.quiet);
+  const ex=exercise(it,(ok,auto,v)=>{last=ok;val=v||'';if(!opt.quiet){res.push({it,ok});if(ok&&it.c.exq)delete P.wr[it.id];const ms=Date.now()-t0,m=speed(it,ms)*pace();log(it,ok,ms,opt.practice?'p':it.c.ck?'c':'r',v);if(opt.practice)save();else grade(it.id,ok,true,m)}if(auto)return nx();f.replaceChildren(opt.quiet&&ok===null?skip():B(lab(),'big',nx))},opt.quiet);
   function skip(){return B(opt.quiet?'رد شو':'بلد نیستم، نشونم بده','big sec',()=>opt.quiet?nx():ex.reveal())}if(it.c.k!=='word')f.append(skip());
   V.append(h('div','pl',h('div','top',icon('back','ic',()=>go(opt.back||''),'خروج'),bar,h('span','dim',fa(i+1)+'/'+fa(list.length))),h('div','body',ex),f))};draw()}
-function review(){const q=queue();const run=x=>runList(shuffle(x),{end:r=>{V.append(hd('',''),h('div','stack',h('h1','','مرور امروز تموم شد.'),h('p','',fa(r.filter(x=>x.ok).length)+' تا یادت بود و فاصله‌ی مرورشون بیشتر شد. بقیه فردا برمی‌گردن.'),B('برگشت به خانه','big',()=>go(''))))}});
- if(q.length)return run(q);const e=queue(true);V.append(hd('',''),h('div','stack',h('h1','',e.length?'امروز چیزی برای مرور نداری.':'فهرست مرور خالیه.'),h('p','',e.length?fa(e.length)+' مورد برای روزهای بعد مونده.':'هرچی توی تمرین بلد نبودی، یا کنار یه کلمه ستاره زدی، فردا اینجا میاد.'),e.length?B('همین الان مرور کنم','big',()=>{V.textContent='';run(e)}):null))}
+function review(){intake();const q=queue();const run=x=>runList(shuffle(x),{end:r=>{const left=queue().length;
+ const fb=h('div','seg',[[-1,'سخت بود'],[0,'خوب بود'],[1,'آسون بود']].map(([v,n])=>{const b=B(n,'',()=>{const t=P.fb[P.fb.length-1];if(t&&t[0]===fb.t)t[1]=v;else P.fb.push([fb.t=Date.now(),v]);save();[...fb.children].forEach(y=>y.classList.toggle('on',y===b))});return b}));
+ V.append(hd('',''),h('div','stack',h('h1','',left?'این نوبت تموم شد.':'مرور امروز تموم شد.'),h('p','',fa(r.filter(x=>x.ok).length)+' تا یادت بود و فاصله‌ی مرورشون بیشتر شد. بقیه فردا برمی‌گردن.'),h('b','','این مرور چطور بود؟'),fb,left?h('p','dim',fa(left)+' مورد دیگه مونده؛ الان یا یه وقت دیگه‌ی امروز.'):null,left?B('نوبت بعدی','big',()=>{V.textContent='';go('rev')}):null,B('برگشت به خانه','big'+(left?' sec':''),()=>go(''))))}});
+ const pick=x=>x.sort((a,b)=>(P.srs[b.id].f||0)-(P.srs[a.id].f||0)||P.srs[a.id].due-P.srs[b.id].due).slice(0,LOT);
+ if(q.length)return run(pick(q));const e=queue(true);V.append(hd('',''),h('div','stack',h('h1','',e.length?'امروز چیزی برای مرور نداری.':'فهرست مرور خالیه.'),h('p','',e.length?fa(e.length)+' مورد برای روزهای بعد مونده.':'لغت‌های هر درسی که بخونی و هرچی توی تمرین بلد نبودی، فردا اینجا میاد.'),e.length?B('همین الان مرور کنم','big',()=>{V.textContent='';run(pick(e))}):null))}
 const wrong=l=>exs(l).flatMap(e=>exIt(l,e)).filter(x=>P.wr[x.id]);
 function redo(list){V.textContent='';runList(shuffle(list),{practice:true,back:'exam',end:r=>{const g=r.filter(x=>x.ok).length;V.append(hd('','exam'),h('div','stack',h('h1','',g===r.length?'همه‌ی غلط‌ها رو درست کردی.':fa(g)+' از '+fa(r.length)+' رو درست کردی.'),h('p','',g===r.length?'از فهرست غلط‌ها پاک شدن. برای اینکه بمونن، توی مرور روزانه هم برمی‌گردن.':'بقیه توی فهرست غلط‌ها می‌مونن تا درست جوابشون بدی.'),B('برگشت به آزمون‌ها','big',()=>go('exam'))))}})}
 function exam(){const ls=lessons();if(!ls.length)return go('');V.append(hd('',''),h('div','stack',h('h1','','آزمون'),h('p','','سؤال‌ها تازه‌ان و توی تمرین‌های درس نبودن. جواب‌ها آخر آزمون نشون داده می‌شن و زمان هم نداره.')));
