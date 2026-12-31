@@ -92,6 +92,9 @@ const exs=l=>(L[l]&&L[l].exams)||X[l]||[];const exIt=(l,e)=>e.items.map(c=>({l,s
 const all=()=>lessons().flatMap(l=>[...items(l.id),...exs(l.id).flatMap(e=>exIt(l.id,e))]);const lessons=()=>Object.values(L).sort((a,b)=>a.order-b.order);
 const eod=()=>{const d=new Date;d.setHours(24,0,0,0);return+d};
 function add(id){P.srs[id]={b:0,due:eod()};save()}
+/* questions that make sense only next to their text or dialogue: asked in the lesson, never in the review (newer lesson files mark them with nr) */
+const NR=new Set(Object.entries({"u0": "a1", "u1": "a3a a3b b1a b1b b1c b1d cv3a cv3b cv3c cv3d cv3e cv3f cv3g c40 c41 c42 c43 c44 c45 c46 d1 d2 d3a d3b d3c d3d v5a v5b v5c v5d v5e v5f", "u2": "a1 a2 a3 a4 a5 a6 a7 cw6 d1 d2 d3a d3b d3c d3d l0 f2 v2a v2c v2d x1 x2 x3 x4 x5", "u3": "a2 a3 a4 a5 a6 e1 e2a e2b e2c i1a i1b i1c i2 xa xb xc xd xe", "u4": "a2 a3 a4a a4b a4c b7b2 e2 f1 f2 f3 f4 f5 h2 h3a h3b h3c h3d j6d"}).flatMap(([l,v])=>v.split(' ').map(x=>l+'/'+x)));
+function clean(){let n=0;for(const id in P.srs)if(NR.has(id)&&!P.star[id]){delete P.srs[id];n++}if(n)save()}
 /* learning log (stays on the phone, goes into the backup): [id,kind,1 right|0 wrong|-1 asked to see,ms,time,l lesson|r review|x exam|p redo,wrong answer] */
 const kind=c=>c.wm?(c.ck?'check:':'word:')+c.wm:c.k+(c.a&&c.k!=='word'?'+a':'');
 function log(it,ok,ms,ctx,val){P.log.push([it.id,kind(it.c),ok?1:val?0:-1,Math.min(Math.round(ms),12e4),Date.now(),ctx,...(ok||!val?[]:[val.slice(0,80)])]);if(P.log.length>2e4)P.log.splice(0,P.log.length-2e4)}
@@ -100,7 +103,7 @@ const med=a=>{a=[...a].sort((x,y)=>x-y);return a[a.length>>1]};
 function pace(){const a=P.log.filter(x=>x[5]==='r'||x[5]==='c').slice(-40);const fb=P.fb.slice(-3).reduce((t,x)=>t+x[1],0)/3,u=1+.12*fb;if(a.length<20)return u;const g=a.filter(x=>x[2]===1).length/a.length;return u*(g>=.93?1.3:g>=.88?1.15:g>=.8?1:g>=.7?.8:.6)}
 function speed(it,ms){const a=P.log.filter(x=>x[1]===kind(it.c)&&x[2]===1).slice(-60).map(x=>x[3]);if(a.length<15)return 1;const r=ms/med(a);return r<.6?1.15:r>2?.75:1}
 const gap=(b,f,m)=>Math.max(1,Math.round(STEP[b]*(f>2?.6:f>1?.8:1)*m));
-function grade(id,ok,rev,m=1){const x=P.srs[id];if(!ok){P.srs[id]={b:0,due:eod(),f:(x&&x.f||0)+1,...(x&&x.m?{m:x.m}:{})}}else if(x&&rev){x.b++;if(x.b>=STEP.length){delete P.srs[id];delete P.star[id];P.kn[id]=1}else x.due=eod()+(gap(x.b,x.f||0,m)-1)*DAY}save()}
+function grade(id,ok,rev,m=1){const x=P.srs[id];if(!ok&&!x&&NR.has(id))return save();if(!ok){P.srs[id]={b:0,due:eod(),f:(x&&x.f||0)+1,...(x&&x.m?{m:x.m}:{})}}else if(x&&rev){x.b++;if(x.b>=STEP.length){delete P.srs[id];delete P.star[id];P.kn[id]=1}else x.due=eod()+(gap(x.b,x.f||0,m)-1)*DAY}save()}
 /* words of finished cards join the review the next day, NEW a day, fewer when much is waiting */
 const NEW=20,LOT=25,writable=f=>f.length<=24&&!/[\/…(=]|\.\./.test(f);
 const wordsOf=(l,c)=>c.k==='note'?c.b.flatMap(b=>b.words||[]).map(w=>key(l,w.id)):[];
@@ -128,7 +131,7 @@ const hasFa=s=>/[\u0600-\u06ff]/.test(s);
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 /* done(ok|null) ; quiet = exam */
 function exercise(it,done,quiet){const{l,c}=it,d=h('div','stack');let over=false;
- const fin=(ok,val)=>{if(over)return;if(quiet)return done(ok,false,val);over=true;{const w=h('div','why'+(ok?'':' n'),h('b','',ok?'درسته.':c.k!=='ask'?'جوابش اینه:':'جواب درست سبزه.'),c.k!=='ask'&&!ok?fr(c.k==='spell'?c.ans:c.ans.join(c.j),'prompt'):null,h('p','',rich(c.why)),c.sa?snd(l,c.sa,c.ans):null,ok?null:h('p','dim','برای مرور کنار گذاشتمش.'));d.append(w);setTimeout(()=>w.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}done(ok,false,val)};
+ const fin=(ok,val)=>{if(over)return;if(quiet)return done(ok,false,val);over=true;{const w=h('div','why'+(ok?'':' n'),h('b','',ok?'درسته.':c.k!=='ask'?'جوابش اینه:':'جواب درست سبزه.'),c.k!=='ask'&&!ok?fr(c.k==='spell'?c.ans:c.ans.join(c.j),'prompt'):null,h('p','',rich(c.why)),c.sa?snd(l,c.sa,c.ans):null,ok||NR.has(it.id)?null:h('p','dim','برای مرور کنار گذاشتمش.'));d.append(w);setTimeout(()=>w.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}done(ok,false,val)};
  if(!quiet&&c.k!=='word')d.append(h('div','dim',c.book?'تمرین کتاب، '+fa(c.book):c.exq?'سؤال آزمون، '+c.tp:c.wd?'یادآوری لغت':'تمرین اضافه'));
  if(c.k==='word'){const ans=h('div','stack');const hr=c.wm==='hear',tx=fr(c.fr,'prompt'),sb=snd(l,c.a,c.fr);sb.style.margin='14px auto';if(hr){tx.style.display='none';setTimeout(()=>sb.isConnected&&!onEl&&sound(l,c.a,c.fr,sb),250)}d.append(h('p','dim',hr?'گوش بده؛ معنیش یادته؟':'معنیش یادته؟'),h('div','row',tx),sb,ans);
   const sh=B('معنی رو نشون بده','big sec',()=>{sh.remove();tx.style.display='';ans.append(h('p','prompt',rich(c.fa)),c.tip?h('p','dim',rich(c.tip)):'',h('div','row',B('یادم نبود','big sec',()=>{over=true;done(false,true)}),B('یادم بود','big',()=>{over=true;done(true,true)})))});ans.append(sh);return d}
@@ -174,7 +177,7 @@ function player(lid,sid){const l=L[lid],s=l&&l.sections.find(x=>x.id===sid);if(!
   const pv=B('قبلی','big sec',()=>{if(i){i--;P.pos[k]=i;save();draw()}});pv.style.flex='none';pv.style.width='90px';pv.style.visibility=i?'':'hidden';
   const f=h('div','ft'),ex=c.k==='ask'||c.k==='build',id=key(lid,c.id);let body,skip;const t0=Date.now();
   const cont=()=>f.replaceChildren(h('div','row',pv,B('ادامه','big',nx)));
-  if(ex){body=exercise({l:lid,s,c},(ok,_,v)=>{log({id,c},ok,Date.now()-t0,'l',v);grade(id,ok);cont()});skip=B('بلد نیستم، نشونم بده','big sec',()=>body.reveal());f.append(h('div','row',pv,skip))}else{body=c.k==='say'?sayCard(lid,c):note(lid,c);cont()}
+  if(ex){if(c.nr)NR.add(id);body=exercise({l:lid,s,c,id},(ok,_,v)=>{log({id,c},ok,Date.now()-t0,'l',v);grade(id,ok);cont()});skip=B('بلد نیستم، نشونم بده','big sec',()=>body.reveal());f.append(h('div','row',pv,skip))}else{body=c.k==='say'?sayCard(lid,c):note(lid,c);cont()}
   V.append(h('div','pl',h('div','top',icon('back','ic',()=>go('l/'+lid),'برگشت به درس'),bar,h('span','dim',fa(i+1)+'/'+fa(s.cards.length)),ex?starB(id):null,s.page?icon('page','ic',()=>go('p/'+k),'صفحه‌ی کتاب'):null),h('div','body',body),f))};
  const end=()=>{stop();V.textContent='';const j=l.sections.indexOf(s),n=l.sections[j+1],r=items(lid).filter(x=>x.s===s&&P.srs[x.id]).length;V.append(hd('','l/'+lid),h('div','stack',h('h1','','این بخش تموم شد.'),h('p','',r?fa(r)+' مورد از این بخش توی مروره و فردا برمی‌گرده.':'چیزی برای مرور نموند.'),n?B(['بخش بعد: ',fr(n.title)],'big',()=>go('s/'+lid+'/'+n.id)):B('یه آزمون بده','big',()=>go('exam')),B('برگشت به درس','big sec',()=>go('l/'+lid))))};draw()}
 function pageV(lid,sid){const s=L[lid]&&L[lid].sections.find(x=>x.id===sid);if(!s)return go('');const w=h('div','pg'),i=h('img');i.src=url(lid,s.page);i.alt='صفحه‌ی کتاب';i.onclick=()=>w.classList.toggle('z');w.append(i);w.dir='ltr';V.append(hd(h('span','dim','برای بزرگ شدن روی صفحه بزن'),'s/'+lid+'/'+sid),w)}
@@ -225,7 +228,7 @@ const F=document.getElementById('file');function pickFile(){F.value='';F.click()
 F.onchange=async()=>{let dest='';for(const f of F.files){let j;try{j=JSON.parse(await f.text())}catch(e){toast('«'+f.name+'» خونده نشد. فایل باید کامل دانلود شده باشه.');continue}
  if(j.format==='daftar-lesson'&&j.id&&j.sections){try{await rq(st('lessons','readwrite').put(j))}catch(e){toast('جا نشد. کمی از حافظه‌ی گوشی رو خالی کن.');continue}for(const k in urls)if(k.startsWith(j.id+'/')){URL.revokeObjectURL(urls[k]);delete urls[k]}L[j.id]=j;toast(j.name+' اضافه شد');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
  else if(j.format==='daftar-exam'&&j.exams){X={...X,...j.exams};try{await rq(st('kv','readwrite').put(X,'x'))}catch(e){toast('ذخیره نشد. حافظه‌ی گوشی رو چک کن.');continue}toast('آزمون‌ها اضافه شدن');dest='exam'}
- else if(j.format==='daftar-backup'&&j.p){P={...P,...j.p,set:{...P.set,...j.p.set}};save();look();toast('پیشرفتت برگشت')}else toast('این فایل مال دفتر زبان نیست.')}go(dest);route()};
+ else if(j.format==='daftar-backup'&&j.p){P={...P,...j.p,set:{...P.set,...j.p.set}};clean();save();look();toast('پیشرفتت برگشت')}else toast('این فایل مال دفتر زبان نیست.')}go(dest);route()};
 const mq=matchMedia('(prefers-color-scheme:dark)');function look(){const t=P.set.theme;document.documentElement.dataset.t=t==='auto'?(mq.matches?'dark':'light'):t;document.documentElement.style.setProperty('--fs',P.set.fs+'px')}mq.onchange=look;
 function route(){stop();loop=false;if(rec)rec.stop();V.textContent='';scrollTo(0,0);const[a,b,c]=decodeURIComponent(location.hash.slice(1)).split('/');({l:()=>lesson(b),s:()=>player(b,c),p:()=>pageV(b,c),t:()=>tracks(b),rev:review,exam,cal:calendar,x:()=>examRun(b,c),set:settings}[a]||home)()}
 addEventListener('hashchange',route);
@@ -233,6 +236,6 @@ addEventListener('hashchange',route);
 let act=0,un=0;for(const e of['pointerdown','keydown'])addEventListener(e,()=>act=Date.now(),{passive:true,capture:true});
 setInterval(()=>{if(document.hidden||(Date.now()-act>6e4&&au.paused))return;const n=new Date(),d=n.toLocaleDateString('en-CA')+' '+String(n.getHours()).padStart(2,'0');P.time[d]=(P.time[d]||0)+10;if(++un>5){un=0;save()}},1e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&un){un=0;save()}});
-(async()=>{try{await open();const p=await rq(st('kv').get('p'));X=await rq(st('kv').get('x'))||{};if(p)P={...P,...p,set:{...P.set,...p.set}};for(const l of await rq(st('lessons').getAll()))L[l.id]=l;look();route()}catch(e){look();V.append(h('p','','این مرورگر اجازه‌ی ذخیره نمی‌ده. از حالت ناشناس بیا بیرون و دوباره بازش کن.'))}
+(async()=>{try{await open();const p=await rq(st('kv').get('p'));X=await rq(st('kv').get('x'))||{};if(p)P={...P,...p,set:{...P.set,...p.set}};for(const l of await rq(st('lessons').getAll()))L[l.id]=l;for(const l of lessons())for(const s of l.sections)for(const c of s.cards)if(c.nr)NR.add(key(l.id,c.id));clean();look();route()}catch(e){look();V.append(h('p','','این مرورگر اجازه‌ی ذخیره نمی‌ده. از حالت ناشناس بیا بیرون و دوباره بازش کن.'))}
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});if(window.speechSynthesis)speechSynthesis.getVoices()})();
 </script></body></html>
