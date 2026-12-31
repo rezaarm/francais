@@ -82,7 +82,7 @@ function stop(){seq++;au.onended=null;au.pause();if(window.speechSynthesis)speec
 function start(src,el,end){stop();const my=seq;onEl=el;if(el)el.classList.add('on');au.src=src;au.defaultPlaybackRate=au.playbackRate=P.set.rate;au.preservesPitch=true;au.onended=()=>{if(my!==seq)return;if(loop&&!end){au.currentTime=0;au.play();return}if(el)el.classList.remove('on');onEl=null;end&&end()};return au.play().catch(()=>{if(my===seq){stop()}})}
 function sound(l,a,txt,el,end){if(el&&el===onEl){stop();return}if(a&&L[l]&&L[l].media[a])return start(url(l,a),el,end);
  if(!window.speechSynthesis){toast('این گوشی صدای فرانسه نداره.');return}stop();const vs=speechSynthesis.getVoices(),v=vs.find(x=>/^fr/i.test(x.lang));if(vs.length&&!v){toast('صدای فرانسه روی گوشی نصب نیست. از تنظیمات «تبدیل متن به گفتار» فرانسه رو نصب کن.');return}
- const u=new SpeechSynthesisUtterance(txt.replace(/ \/ .*/,''));u.lang='fr-FR';if(v)u.voice=v;u.rate=P.set.rate*.9;onEl=el;el&&el.classList.add('on');u.onend=u.onerror=()=>{if(el)el.classList.remove('on');if(onEl===el)onEl=null;end&&end()};speechSynthesis.speak(u)}
+ const u=new SpeechSynthesisUtterance(txt.replace(/ \/ /g,', '));u.lang='fr-FR';if(v)u.voice=v;u.rate=P.set.rate*.9;onEl=el;el&&el.classList.add('on');u.onend=u.onerror=()=>{if(el)el.classList.remove('on');if(onEl===el)onEl=null;end&&end()};speechSynthesis.speak(u)}
 function snd(l,a,txt){const b=icon(a?'play':'phone','snd',()=>sound(l,a,txt,b),(a?'پخش ':'پخش با صدای گوشی: ')+txt);return b}
 function rate(){const s=h('div','seg');[[.6,'آهسته'],[.8,'کمی آهسته'],[1,'عادی']].forEach(([r,n])=>{const b=B(n,P.set.rate===r?'on':'',()=>{P.set.rate=r;au.playbackRate=r;save();[...s.children].forEach(x=>x.classList.toggle('on',x===b))});s.append(b)});return s}
 /* items & review */
@@ -95,7 +95,7 @@ function add(id){P.srs[id]={b:0,due:eod()};save()}
 /* questions that make sense only next to their text or dialogue: asked in the lesson, never in the review (newer lesson files mark them with nr) */
 const NR=new Set(Object.entries({"u0": "a1 w-lina", "u1": "a3a a3b b1a b1b b1c b1d cv3a cv3b cv3c cv3d cv3e cv3f cv3g c40 c41 c42 c43 c44 c45 c46 d1 d2 d3a d3b d3c d3d v5a v5b v5c v5d v5e v5f", "u2": "a1 a2 a3 a4 a5 a6 a7 cw6 d1 d2 d3a d3b d3c d3d l0 f2 v2a v2c v2d x1 x2 x3 x4 x5", "u3": "wl1 wl2 wl3 wl4 wl5 wl6 a2 a3 a4 a5 a6 e1 e2a e2b e2c i1a i1b i1c i2 xa xb xc xd xe", "u4": "wl1 wl2 wl3 wm1 wm2 a2 a3 a4a a4b a4c b7b2 e2 f1 f2 f3 f4 f5 h2 h3a h3b h3c h3d j6d"}).flatMap(([l,v])=>v.split(' ').map(x=>l+'/'+x)));
 /* cards whose Persian side was a pronunciation tip, not a meaning */
-const FA={'u0/w-1e':'یک یورو','u0/w-2e':'دو یورو','u0/w-3e':'سه یورو','u0/w-6e':'شش یورو','u0/w-10e':'ده یورو','u3/wf5':'گوجه'};
+const FA={'u0/w-1e':'یک یورو','u0/w-2e':'دو یورو','u0/w-3e':'سه یورو','u0/w-6e':'شش یورو','u0/w-10e':'ده یورو','u3/wf5':'گوجه','u0/w-aplus':'فعلاً، تا بعد / خداحافظ (هر دو خودمونی)'},FT={'u0/w-aplus':'توی {À plus} حرف {s} آخر خونده می‌شه: «آ پلوس». {Ciao} همون چائوی ایتالیاییه.','u3/wf5':''};
 function clean(){let n=0;if(P.nw){const k=P.nw.length;P.nw=P.nw.filter(x=>!NR.has(x[0]));n=k-P.nw.length}for(const id in P.srs)if(NR.has(id)&&!P.star[id]){delete P.srs[id];n++}if(n)save()}
 /* learning log (stays on the phone, goes into the backup): [id,kind,1 right|0 wrong|-1 asked to see,ms,time,l lesson|r review|x exam|p redo,wrong answer] */
 const kind=c=>c.wm?(c.ck?'check:':'word:')+c.wm:c.k+(c.a&&c.k!=='word'?'+a':'');
@@ -121,7 +121,7 @@ function intake(){if(!P.nw){P.nw=[];for(const l of lessons())for(const s of l.se
 const WAYS=['see','hear','write'];
 function rnd(a){let t=0;for(let i=0;i<a;i++)t-=Math.log(1-Math.random());return t}
 function pickWay(c){const ck=P.log.filter(x=>x[5]==='c').slice(-300);let best,bv=-1;for(const m of WAYS){if(m==='hear'&&!c.a)continue;const a=ck.filter(x=>x[1]==='check:'+m),g=a.filter(x=>x[2]===1).length,x=rnd(1+g),v=x/(x+rnd(1+a.length-g));if(v>bv){bv=v;best=m}}return best}
-function dress(it){let c=it.c;const x=P.srs[it.id];if(FA[it.id])c={...c,fa:FA[it.id],tip:c.fa};if(c.k==='ask'&&c.opts.length>2){const o=shuffle(c.opts);return{...it,c:{...c,opts:o,ans:o.indexOf(c.opts[c.ans])}}}
+function dress(it){let c=it.c;const x=P.srs[it.id];if(FA[it.id])c={...c,fa:FA[it.id],tip:FT[it.id]??c.fa};if(c.k==='ask'&&c.opts.length>2){const o=shuffle(c.opts);return{...it,c:{...c,opts:o,ans:o.indexOf(c.opts[c.ans])}}}
  if(c.k!=='word'||!x)return it;const w=writable(c.fr);if(c.fr.length===1&&c.a)x.m='hear';else if(x.m==='write'&&!w)x.m='';if(!x.m)x.m=w?pickWay(c):c.a&&Math.random()<.5?'hear':'see';const ck=w&&x.b===2;
  if(ck||x.m==='write'){const alt=all().filter(i=>i.c.k==='word'&&i.c.fa===c.fa).map(i=>i.c.fr);return{...it,c:{k:'spell',wd:1,wm:x.m,ck,q:'به فرانسه بنویس'+(ART.test(c.fr)?' (با حرف تعریف)':'')+': '+c.fa,ans:c.fr,alt,why:c.tip||c.fa,sa:c.a}}}
  return{...it,c:{...c,wm:x.m}}}
